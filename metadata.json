@@ -1,0 +1,8 @@
+{
+  "name": "DeclumpFeeds",
+  "author": "pe1uca",
+  "description": "Breaks clumps of feeds during the actualize process.",
+  "version": "1.0.0",
+  "entrypoint": "Declumping",
+  "type": "user"
+}
