@@ -24,7 +24,14 @@ final class DeclumpingExtension extends Minz_Extension {
 
     private function alternateFeeds(array $feedsList): array {
         $feedsPerhosts = [];
+        $muteFeeds = [];
         foreach ($feedsList as $feed) {
+            // Ignore mute feeds.
+            if ($feed->mute()) {
+                // Still track them to merge them at the end (needed for some flows by FreshRSS)
+                $muteFeeds[$feed->id()] = $feed;
+                continue;
+            }
             $host = parse_url($feed->url(), PHP_URL_HOST);
             if (!isset($feedsPerhosts[$host])) $feedsPerhosts[$host] = [];
             $feedsPerhosts[$host][] = $feed;
@@ -55,6 +62,8 @@ final class DeclumpingExtension extends Minz_Extension {
         foreach ($res as $value) {
             $feedsList[$value->id()] = $value;
         }
+        // Add mute feeds at the end
+        $feedsList = array_merge($feedsList, $muteFeeds);
         return $feedsList;
     }
 }
