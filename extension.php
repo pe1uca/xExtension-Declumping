@@ -15,14 +15,14 @@ final class DeclumpingExtension extends Minz_Extension {
 
     /**
      * @param array<int,FreshRSS_Feed> $feedsList The list of feeds FreshRSS intents to process
-     * @return array<int,FreshRSS_Feed>
+     * @return array<int,FreshRSS_Feed>|Traversable
      */
-    public function processFeedsList(array $feedsList): array {
+    public function processFeedsList(array $feedsList): Traversable {
         $feedsList = $this->alternateFeeds($feedsList);
         return $feedsList;
     }
 
-    private function alternateFeeds(array $feedsList): array {
+    private function alternateFeeds(array $feedsList): Traversable {
         $feedsPerhosts = [];
         $muteFeeds = [];
         foreach ($feedsList as $feed) {
@@ -46,8 +46,18 @@ final class DeclumpingExtension extends Minz_Extension {
         $currHost = $hosts[$currHostIdx] ?? null;
         while(!empty($feedsPerhosts) && null !== $currHost) {
             $hostFeeds = $feedsPerhosts[$currHost] ?? null;
-            $feeds = array_splice($feedsPerhosts[$currHost], 0, $this->consecutiveFeeds);
-            $res = array_merge($res, $feeds);
+            $feedsActualizedCount = 0;
+            while($feedsActualizedCount < $this->consecutiveFeeds && !empty($feedsPerhosts[$currHost])) {
+                $feed = array_shift($feedsPerhosts[$currHost]);
+                $lastUpdate = $feed->lastUpdate();
+
+                yield $feed->id() => $feed;
+
+                if ($feed->lastUpdate() != $lastUpdate) {
+                    $feedsActualizedCount++;
+                }
+            }
+            
             if (empty($feedsPerhosts[$currHost])) {
                 unset($feedsPerhosts[$currHost], $hosts[$currHostIdx--]);
                 $hosts = array_values($hosts);
@@ -57,13 +67,8 @@ final class DeclumpingExtension extends Minz_Extension {
             $currHost = $hosts[$currHostIdx] ?? null;
         }
 
-        // Re-key to have the same behavior as FeedDAO::listFeedsOrderUpdate()
-        $feedsList = [];
-        foreach ($res as $value) {
-            $feedsList[$value->id()] = $value;
+        foreach ($muteFeeds as $feed) {
+            yield $feed->id() => $feed;
         }
-        // Add mute feeds at the end
-        $feedsList = array_merge($feedsList, $muteFeeds);
-        return $feedsList;
     }
 }
